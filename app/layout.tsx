@@ -1,3 +1,4 @@
+import Script from "next/script";
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Space_Grotesk, Inter } from 'next/font/google'
@@ -104,6 +105,20 @@ export default function RootLayout({
       <body className="bg-background font-sans antialiased">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
+        <Script id="google-analytics" strategy="afterInteractive">{`
+          (function () {
+            if (location.hostname !== 'savage.umculo.app') return;
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+            gtag('js', new Date());
+            gtag('config', 'G-BC7YVC4X7L');
+
+            const script = document.createElement('script');
+            script.async = true;
+            script.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC7YVC4X7L';
+            document.head.appendChild(script);
+          })();
+        `}</Script>
       </body>
     </html>
   )
