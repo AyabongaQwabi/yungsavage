@@ -1,33 +1,26 @@
 import { NextResponse } from 'next/server'
-import { put } from '@vercel/blob'
-
-type IncomingItem = {
-  id: string
-  name: string
-  price: number
-  qty: number
-}
+import { priceCart, saveOrder, YOCO_APP } from '@/lib/orders'
 
 /**
  * Creates a Yoco hosted checkout.
  * Docs: https://developer.yoco.com/online/api-reference/checkout
- * Requires the YOCO_SECRET_KEY environment variable.
+ * Requires YOCO_SECRET_KEY and, so that payments can be confirmed, YOCO_WEBHOOK_SECRET.
  */
 export async function POST(request: Request) {
-  const body = (await request.json()) as { items?: IncomingItem[] }
-  const items = body.items ?? []
+  const body = (await request.json().catch(() => null)) as { items?: unknown } | null
+  const cart = priceCart(body?.items)
 
-  if (items.length === 0) {
-    return NextResponse.json({ error: 'Cart is empty' }, { status: 400 })
+  if (!cart) {
+    return NextResponse.json({ error: 'Cart is empty or has an unknown item' }, { status: 400 })
   }
 
-  const totalRand = items.reduce((sum, i) => sum + i.price * i.qty, 0)
+  const { lines: items, total: totalRand } = cart
   const amountInCents = Math.round(totalRand * 100)
 
   const secretKey = process.env.YOCO_SECRET_KEY
 
   // Without a configured key we cannot create a real Yoco checkout.
-  if (!secretKey) {
+  if (!secretKey || !process.env.YOCO_WEBHOOK_SECRET) {
     return NextResponse.json(
       {
         error: 'not_configured',
@@ -38,25 +31,19 @@ export async function POST(request: Request) {
     )
   }
 
-  const origin = request.headers.get('origin') ?? 'http://localhost:3000'
+  const origin =
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ?? request.headers.get('origin') ?? 'http://localhost:3000'
 
   try {
-    const itemIds = items.map((i) => i.id).join(', ')
     const orderId = crypto.randomUUID()
 
-    // Save pending order to Vercel Blob
-    const orderData = {
+    await saveOrder({
       orderId,
       status: 'pending_payment',
       timestamp: new Date().toISOString(),
-      items: items.map(i => i.id),
+      items: items.map((i) => i.id),
+      quantities: Object.fromEntries(items.map((i) => [i.id, i.qty])),
       totalAmount: totalRand,
-    }
-
-    await put(`orders/${orderId}.json`, JSON.stringify(orderData, null, 2), {
-      access: 'public',
-      contentType: 'application/json',
-      addRandomSuffix: false
     })
 
     const res = await fetch('https://payments.yoco.com/api/checkouts', {
@@ -73,7 +60,7 @@ export async function POST(request: Request) {
         failureUrl: `${origin}/?checkout=failed`,
         metadata: {
           orderId,
-          source: 'delusion-invasion',
+          source: YOCO_APP,
           items: items
             .map((i) => `${i.name} x${i.qty}`)
             .join(', ')
@@ -83,9 +70,9 @@ export async function POST(request: Request) {
     })
 
     if (!res.ok) {
-      const detail = await res.text()
+      console.error('Yoco checkout failed', res.status, await res.text())
       return NextResponse.json(
-        { error: 'yoco_error', message: detail },
+        { error: 'yoco_error', message: 'Could not start checkout. Please try again.' },
         { status: 502 },
       )
     }
@@ -93,8 +80,9 @@ export async function POST(request: Request) {
     const data = (await res.json()) as { redirectUrl?: string }
     return NextResponse.json({ redirectUrl: data.redirectUrl })
   } catch (err) {
+    console.error('Checkout failed', err)
     return NextResponse.json(
-      { error: 'request_failed', message: String(err) },
+      { error: 'request_failed', message: 'Could not start checkout. Please try again.' },
       { status: 500 },
     )
   }

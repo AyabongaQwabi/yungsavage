@@ -4,7 +4,7 @@ export type Track = {
   title: string
   feature?: string
   tag?: string
-  /** public path to mp3 preview, undefined if not yet available */
+  /** public path to the 30 second preview; the full song is in private/audio */
   audio?: string
   price: number
 }
@@ -24,13 +24,13 @@ export const ALBUM = {
 }
 
 export const TRACKS: Track[] = [
-  { id: 'they-know', number: 1, title: 'They_Know', price: 30,  audio: '/audio/they-know.mp3' },
+  { id: 'they-know', number: 1, title: 'They_Know', price: 30,  audio: '/previews/they-know.mp3' },
   {
     id: 'spirit-up',
     number: 2,
     title: 'Spirit Up',
     feature: 'Siyanda the Vocalist',
-    audio: '/audio/spirit-up.mp3',
+    audio: '/previews/spirit-up.mp3',
     price: 30,
   },
   {
@@ -38,21 +38,21 @@ export const TRACKS: Track[] = [
     number: 3,
     title: 'Far',
     feature: 'EasyD Rsa',
-    audio: '/audio/far.mp3',
+    audio: '/previews/far.mp3',
     price: 30,
   },
   {
     id: 'intaba',
     number: 4,
     title: 'Intaba',
-    audio: '/audio/intaba.mp3',
+    audio: '/previews/intaba.mp3',
     price: 30,
   },
   {
     id: 'emazweni',
     number: 5,
     title: 'Emazweni',
-    audio: '/audio/emazweni.mp3',
+    audio: '/previews/emazweni.mp3',
     price: 30,
   },
   {
@@ -60,7 +60,7 @@ export const TRACKS: Track[] = [
     number: 6,
     title: 'Oko',
     feature: 'Liko Nika',
-    audio: '/audio/oko.mp3',
+    audio: '/previews/oko.mp3',
     price: 30,
   },
   {
@@ -68,7 +68,7 @@ export const TRACKS: Track[] = [
     number: 7,
     title: 'Dont Worry',
     tag: 'Interlude',
-    audio: '/audio/dont-worry.mp3',
+    audio: '/previews/dont-worry.mp3',
     price: 25,
   },
   {
@@ -76,7 +76,7 @@ export const TRACKS: Track[] = [
     number: 8,
     title: 'Self Lxfe',
     tag: 'Interlude II',
-    audio: '/audio/self-lxfe.mp3',
+    audio: '/previews/self-lxfe.mp3',
     price: 25,
   },
   {
@@ -84,7 +84,7 @@ export const TRACKS: Track[] = [
     number: 9,
     title: 'Siyababona',
     feature: 'King Vado & BigT',
-    audio: '/audio/siyababona.mp3',
+    audio: '/previews/siyababona.mp3',
     price: 35,
   },
   {
@@ -92,7 +92,7 @@ export const TRACKS: Track[] = [
     number: 10,
     title: 'eKasi',
     feature: 'Mabhiza Lowna',
-    audio: '/audio/ekasi.mp3',
+    audio: '/previews/ekasi.mp3',
     price: 35,
   },
   {
@@ -100,7 +100,7 @@ export const TRACKS: Track[] = [
     number: 11,
     title: 'Song To Remember',
     feature: 'BigT',
-    audio: '/audio/song-to-remember.mp3',
+    audio: '/previews/song-to-remember.mp3',
     price: 35,
   },
   {
@@ -108,14 +108,14 @@ export const TRACKS: Track[] = [
     number: 12,
     title: 'For The Streets',
     feature: 'Mlibo',
-    audio: '/audio/for-the-streets.mp3',
+    audio: '/previews/for-the-streets.mp3',
     price: 30,
   },
   {
     id: 'put-in-work',
     number: 13,
     title: 'Put In Work',
-    audio: '/audio/put-in-work.mp3',
+    audio: '/previews/put-in-work.mp3',
     feature: 'Star',
     price: 30,
   },

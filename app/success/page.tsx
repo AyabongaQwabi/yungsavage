@@ -14,7 +14,7 @@ function SuccessContent() {
   const searchParams = useSearchParams()
   const orderId = searchParams.get('orderId')
 
-  const [order, setOrder] = useState<{ items: string[], totalAmount: number } | null>(null)
+  const [order, setOrder] = useState<{ items: string[], totalAmount: number, status: string } | null>(null)
   const [loadingOrder, setLoadingOrder] = useState(true)
   const [error, setError] = useState('')
 
@@ -28,20 +28,27 @@ function SuccessContent() {
       return
     }
     
-    fetch(`/api/get-order?orderId=${orderId}`)
-      .then(res => {
+    // Yoco's confirmation can arrive a few seconds after the buyer does, so keep asking.
+    let stop = false
+    let tries = 0
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/get-order?orderId=${orderId}`)
         if (!res.ok) throw new Error('Order not found')
-        return res.json()
-      })
-      .then(data => {
+        const data = await res.json()
+        if (stop) return
         setOrder(data.order)
-      })
-      .catch(err => {
-        setError(err.message)
-      })
-      .finally(() => {
-        setLoadingOrder(false)
-      })
+        if (data.order.status !== 'paid' && ++tries < 30) setTimeout(load, 2000)
+      } catch (err) {
+        if (!stop) setError((err as Error).message)
+      } finally {
+        if (!stop) setLoadingOrder(false)
+      }
+    }
+    void load()
+    return () => {
+      stop = true
+    }
   }, [orderId])
 
   if (loadingOrder) {
@@ -57,6 +64,17 @@ function SuccessContent() {
       <div style={{ minHeight: '60vh', marginTop: '2rem' }} className="my-8 flex items-center justify-center flex-col text-center">
         <p className="text-red-500 font-bold text-xl mb-2">Invalid or Missing Order</p>
         <p className="text-zinc-400">We could not verify your purchase.</p>
+      </div>
+    )
+  }
+
+  if (order.status !== 'paid') {
+    return (
+      <div style={{ minHeight: '60vh', marginTop: '6rem' }} className="flex items-center justify-center flex-col text-center px-4">
+        <p className="text-white font-bold text-xl mb-2">Waiting for payment confirmation</p>
+        <p className="text-zinc-400">
+          Your downloads appear here once Yoco confirms the payment. If you were charged and nothing changes, send us order #{orderId.split('-')[0]} on WhatsApp.
+        </p>
       </div>
     )
   }
@@ -80,7 +98,7 @@ function SuccessContent() {
       const res = await fetch('/api/save-receipt', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, orderId, itemIds }),
+        body: JSON.stringify({ email, orderId }),
       })
       if (!res.ok) throw new Error('Failed to save receipt')
       setSaved(true)
@@ -204,19 +222,19 @@ function SuccessContent() {
           <div className="grid gap-4">
             {hasDigitalAlbum && (
               <a
-                href="/audio/invasion-full-album.zip"
+                href={`/api/download?orderId=${orderId}&file=album`}
                 download
                 className="flex items-center justify-between p-4 rounded-xl bg-black border border-zinc-800 hover:border-red-500/50 transition-colors group"
               >
                 <div>
                   <p className="text-white font-medium group-hover:text-red-400 transition-colors">INVASION Full Album.zip</p>
-                  <p className="text-xs text-zinc-500">142 MB • High Quality MP3s + Booklet</p>
+                  <p className="text-xs text-zinc-500">54 MB • High Quality MP3s + Booklet</p>
                 </div>
                 <Download className="w-5 h-5 text-zinc-500 group-hover:text-red-500 transition-colors" />
               </a>
             )}
             {purchasedTracks.map(t => {
-              const audioFile = t.audio || `/audio/${t.id}.mp3`
+              const audioFile = `/api/download?orderId=${orderId}&file=${t.id}`
               return (
                 <a
                   key={t.id}

@@ -1,52 +1,43 @@
 import { NextResponse } from 'next/server'
 import { put } from '@vercel/blob'
-import { MERCH, ALBUM, TRACKS } from '@/lib/album'
+import { MERCH } from '@/lib/album'
+import { getOrder } from '@/lib/orders'
 
+const PHYSICAL_ITEMS = ['bundle-deluxe', 'merch-tee', 'ticket-live']
+
+/** Records who to contact about a paid order's tee or ticket. */
 export async function POST(request: Request) {
   try {
-    const { email, orderId, itemIds } = (await request.json()) as { email: string; orderId: string; itemIds: string[] }
-    
-    if (!email || !orderId || !itemIds || !Array.isArray(itemIds)) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+    const { email, orderId } = (await request.json()) as { email?: string; orderId?: string }
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      return NextResponse.json({ error: 'Enter a valid email' }, { status: 400 })
     }
 
-    const TARGET_ITEMS = ['bundle-deluxe', 'merch-tee', 'ticket-live']
-    const hasTargetItem = itemIds.some(id => TARGET_ITEMS.includes(id))
-
-    if (!hasTargetItem) {
-      return NextResponse.json({ success: true, message: 'No target items to save' })
+    // What was bought comes from the paid order, never from the request.
+    const order = await getOrder(orderId)
+    if (order?.status !== 'paid') {
+      return NextResponse.json({ error: 'Order is not paid' }, { status: 403 })
     }
 
-    // Fetch the full details of the items bought
-    const purchasedMerch = MERCH.filter(m => itemIds.includes(m.id))
-    const purchasedTracks = TRACKS.filter(t => itemIds.includes(t.id) || itemIds.includes(`single-${t.id}`))
-    const purchasedAlbum = itemIds.includes('album-digital') ? [ALBUM] : []
-
-    const receiptData = {
-      orderId,
-      email,
-      timestamp: new Date().toISOString(),
-      items: itemIds,
-      details: {
-        merch: purchasedMerch,
-        tracks: purchasedTracks,
-        album: purchasedAlbum
+    if (order.items.some((id) => PHYSICAL_ITEMS.includes(id))) {
+      const receipt = {
+        orderId: order.orderId,
+        email,
+        timestamp: new Date().toISOString(),
+        quantities: order.quantities,
+        merch: MERCH.filter((m) => order.items.includes(m.id)),
       }
+      // The random suffix keeps the address unguessable: it holds a buyer's email.
+      await put(`receipts/${order.orderId}.json`, JSON.stringify(receipt, null, 2), {
+        access: 'public',
+        contentType: 'application/json',
+        addRandomSuffix: true,
+      })
     }
 
-    const blobName = `orders/${orderId}.json`
-
-    // Attempt to save to Vercel Blob, overwriting the pending order with full details
-    // It will throw if BLOB_READ_WRITE_TOKEN is not set.
-    const blob = await put(blobName, JSON.stringify(receiptData, null, 2), {
-      access: 'public', // Set to public or private depending on requirements
-      contentType: 'application/json',
-      addRandomSuffix: false
-    })
-
-    return NextResponse.json({ success: true, blobUrl: blob.url })
+    return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Failed to save receipt to Vercel Blob:', error)
+    console.error('Failed to save receipt:', error)
     return NextResponse.json({ error: 'Failed to save receipt' }, { status: 500 })
   }
 }

@@ -27,7 +27,7 @@ export function CartSidebar() {
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({ items: items.map(({ id, qty }) => ({ id, qty })) }),
       })
       const data = await res.json()
       if (res.ok && data.redirectUrl) {

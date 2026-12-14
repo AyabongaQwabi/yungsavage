@@ -3,6 +3,10 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  // The full songs are read by the download route only; ship them with that function.
+  outputFileTracingIncludes: {
+    '/api/download': ['./private/audio/**'],
+  },
   images: {
     unoptimized: true,
   },
