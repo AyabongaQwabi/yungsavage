@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getOrder, markPaid, verifyYocoWebhook, YOCO_APP } from '@/lib/orders'
+import { notifyOwner } from '@/lib/whatsapp'
 
 type YocoEvent = {
   type?: string
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
       console.error('Yoco amount does not match the order', order.orderId)
     } else {
       await markPaid(order.orderId)
+      await notifyOwner(`Yung Savage store: paid R${order.totalAmount}\n${order.items.join(', ')}`, `savage:${order.orderId}`)
     }
   }
   return NextResponse.json({ ok: true })
